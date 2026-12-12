@@ -1,0 +1,9 @@
+.env
+.yesand_session.json
+__pycache__/
+*.pyc
+.venv/
+venv/
+temp/
+output/
+*.log

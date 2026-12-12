@@ -1,0 +1,58 @@
+name: Light AI Discord Bot
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Auto-restart every 5 hours (GitHub Actions max job duration is 6h)
+    - cron: "0 */5 * * *"
+
+concurrency:
+  group: light-ai-bot
+  cancel-in-progress: true
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Ensure FFmpeg is installed
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -n 2
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Light AI Bot
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          YESAND_AUTH_COOKIE: ${{ secrets.YESAND_AUTH_COOKIE }}
+          YESAND_PROJECT_ID: ${{ secrets.YESAND_PROJECT_ID }}
+          WATERMARK_PATH: assets/Light_AI_watermark_v4.webm
+          WATERMARK_SCALE: "0.16"
+          WATERMARK_INTERVAL_SECONDS: "3.0"
+          WATERMARK_FADE_SECONDS: "0.45"
+          WATERMARK_MARGIN: "24"
+        run: |
+          if [ -z "$DISCORD_BOT_TOKEN" ] || [ -z "$YESAND_AUTH_COOKIE" ]; then
+            echo "::error::Missing DISCORD_BOT_TOKEN or YESAND_AUTH_COOKIE in GitHub Repository Secrets!"
+            exit 1
+          fi
+          while true; do
+            python bot.py || true
+            echo "Bot exited, restarting in 5s..."
+            sleep 5
+          done
