@@ -53,15 +53,14 @@ ERROR_COLOR = discord.Color.from_rgb(235, 87, 87)
 SUCCESS_COLOR = discord.Color.from_rgb(102, 217, 142)
 
 MODEL_CHOICES = [
-    app_commands.Choice(name="Seedance 2.5 Flash (быстрая, все референсы)", value="seedance-2-5-flash"),
-    app_commands.Choice(name="Seedance 2.5 (топ качество, до 30 фото / 10 видео)", value="seedance-2-5"),
-    app_commands.Choice(name="Seedance 2.0 Fast", value="seedance-2-0-fast"),
-    app_commands.Choice(name="Seedance 2.0", value="seedance-2-0"),
-    app_commands.Choice(name="Kling 4.0", value="kling-4-0"),
+    app_commands.Choice(name="Seedance 2.0 Fast (быстрая, все референсы)", value="seedance-2-0-fast"),
+    app_commands.Choice(name="Seedance 2.0 (топ качество)", value="seedance-2-0"),
     app_commands.Choice(name="Wan 3.0 Prime", value="wan-3-0-prime"),
-    app_commands.Choice(name="MiniMax H3 Max", value="minimax-h3-max"),
-    app_commands.Choice(name="Gemini Omni Flash 1.2", value="gemini-omni-1-2-flash"),
+    app_commands.Choice(name="Gemini Omni Flash", value="gemini-omni-flash"),
 ]
+
+ALLOWED_MODEL_IDS = {c.value for c in MODEL_CHOICES}
+DEFAULT_MODEL = "seedance-2-0-fast"
 
 RATIO_CHOICES = [
     app_commands.Choice(name="16:9 (Горизонтальное)", value="16:9"),
@@ -383,7 +382,7 @@ def build_status_embed(
 async def slash_video(
     interaction: discord.Interaction,
     prompt: str,
-    model: str = "seedance-2-5-flash",
+    model: str = DEFAULT_MODEL,
     ratio: str = "16:9",
     duration: app_commands.Range[int, 3, 15] = 5,
     resolution: str = "720p",
@@ -497,7 +496,7 @@ async def prefix_video(ctx: commands.Context, *, prompt: str) -> None:
     msg = await ctx.reply(
         embed=build_status_embed(
             prompt=prompt,
-            model="seedance-2-5-flash",
+            model=DEFAULT_MODEL,
             ratio="16:9",
             duration=5,
             status_text="🚀 Запускаю генерацию Light AI...",
@@ -521,7 +520,7 @@ async def prefix_video(ctx: commands.Context, *, prompt: str) -> None:
             await msg.edit(
                 embed=build_status_embed(
                     prompt=prompt,
-                    model="seedance-2-5-flash",
+                    model=DEFAULT_MODEL,
                     ratio="16:9",
                     duration=5,
                     status_text=text,
@@ -535,7 +534,7 @@ async def prefix_video(ctx: commands.Context, *, prompt: str) -> None:
     try:
         final_video, credits, elapsed, refs_str = await run_video_pipeline(
             prompt=prompt,
-            model="seedance-2-5-flash",
+            model=DEFAULT_MODEL,
             ratio="16:9",
             duration=5,
             resolution="720p",
@@ -551,7 +550,7 @@ async def prefix_video(ctx: commands.Context, *, prompt: str) -> None:
             description=f"**Промпт:** {prompt[:900]}",
             color=SUCCESS_COLOR,
         )
-        done_embed.add_field(name="Модель", value="`seedance-2-5-flash`", inline=True)
+        done_embed.add_field(name="Модель", value=f"`{DEFAULT_MODEL}`", inline=True)
         done_embed.add_field(name="Референсы", value=refs_str, inline=True)
         done_embed.set_footer(text=f"Light AI • {elapsed:.1f}с")
         await msg.edit(
@@ -563,7 +562,7 @@ async def prefix_video(ctx: commands.Context, *, prompt: str) -> None:
         await msg.edit(
             embed=build_status_embed(
                 prompt=prompt,
-                model="seedance-2-5-flash",
+                model=DEFAULT_MODEL,
                 ratio="16:9",
                 duration=5,
                 status_text=f"❌ Ошибка: {exc}",
@@ -588,7 +587,7 @@ async def prefix_video(ctx: commands.Context, *, prompt: str) -> None:
 async def slash_models(interaction: discord.Interaction) -> None:
     await interaction.response.defer(ephemeral=True)
     try:
-        models = await bot.yesand.get_models()
+        models = [m for m in await bot.yesand.get_models() if m.get("model_id") in ALLOWED_MODEL_IDS]
         lines = []
         for m in models:
             dur = m.get("durations") or []
