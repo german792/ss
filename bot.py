@@ -1,4 +1,4 @@
-"""Light AI — Discord bot for AI video generation with animated corner-switching watermark."""
+﻿"""Light AI — Discord bot for AI video generation with animated corner-switching watermark."""
 
 from __future__ import annotations
 
@@ -360,6 +360,7 @@ def build_status_embed(
 
 
 @bot.tree.command(name="video", description="Сгенерировать видео с помощью Light AI (поддержка фото/видео/аудио референсов)")
+@app_commands.guild_only()
 @app_commands.describe(
     prompt="Описание видео (промт)",
     model="Модель генерации видео",
@@ -393,6 +394,12 @@ async def slash_video(
     ref3: Optional[discord.Attachment] = None,
     ref4: Optional[discord.Attachment] = None,
 ) -> None:
+    if interaction.guild is None:
+        await interaction.response.send_message(
+            "🚫 Генерация видео в личных сообщениях недоступна. Используйте Light AI на сервере.",
+            ephemeral=True,
+        )
+        return
     await interaction.response.defer(thinking=True)
 
     attachments = [a for a in (ref1, ref2, ref3, ref4) if a is not None]
@@ -493,6 +500,9 @@ async def slash_video(
 @bot.command(name="video", aliases=["light", "gen"])
 async def prefix_video(ctx: commands.Context, *, prompt: str) -> None:
     """Альтернативная команда !video <промт> с поддержкой до 10 прикреплённых референсов сразу."""
+    if ctx.guild is None:
+        await ctx.reply("🚫 Генерация видео в личных сообщениях недоступна. Используйте Light AI на сервере.")
+        return
     msg = await ctx.reply(
         embed=build_status_embed(
             prompt=prompt,
