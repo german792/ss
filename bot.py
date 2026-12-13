@@ -619,6 +619,35 @@ async def slash_models(interaction: discord.Interaction) -> None:
         await interaction.followup.send(f"❌ Не удалось загрузить список моделей: {exc}", ephemeral=True)
 
 
+@bot.tree.command(name="token", description="Обновить токен Light AI (только для админов и владельцев)")
+@app_commands.describe(token="Куки sb-...-auth-token.0=...; sb-...-auth-token.1=...")
+@app_commands.default_permissions(administrator=True)
+async def slash_token(interaction: discord.Interaction, token: str) -> None:
+    user = interaction.user
+    allowed = await bot.is_owner(user)
+    if not allowed and interaction.guild is not None and isinstance(user, discord.Member):
+        allowed = user.guild_permissions.administrator or interaction.guild.owner_id == user.id
+    if not allowed:
+        await interaction.response.send_message(
+            "🚫 Эта команда доступна только администраторам и владельцам.", ephemeral=True
+        )
+        return
+
+    await interaction.response.defer(ephemeral=True)
+    try:
+        email = await bot.yesand.set_session_from_cookie(token.strip())
+        bal = await bot.yesand.get_credits()
+        log.info("Token updated via /token by %s (%s)", user, user.id)
+        await interaction.followup.send(
+            f"✅ Токен обновлён. Аккаунт: `{email}`\nКредитов: **{bal['total']:,}**",
+            ephemeral=True,
+        )
+    except YesAndError as exc:
+        await interaction.followup.send(f"❌ {exc.message}", ephemeral=True)
+    except Exception as exc:
+        await interaction.followup.send(f"❌ Ошибка: {exc}", ephemeral=True)
+
+
 @bot.tree.command(name="credits", description="Показать текущий баланс кредитов Light AI")
 async def slash_credits(interaction: discord.Interaction) -> None:
     await interaction.response.defer(ephemeral=True)

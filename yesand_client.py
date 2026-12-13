@@ -174,6 +174,35 @@ class YesAndClient:
                 await self._refresh_session()
             return self._access_token
 
+    async def set_session_from_cookie(self, cookie_str: str) -> str:
+        """Replace the active session with a new Supabase cookie; validates it first.
+
+        Returns the account email. Raises YesAndError if the cookie is invalid.
+        """
+        try:
+            parsed = parse_supabase_cookie(cookie_str)
+            new_access = parsed["access_token"]
+        except Exception as exc:
+            raise YesAndError(400, f"Не удалось разобрать токен: {exc}") from exc
+
+        async with self._auth_lock:
+            old = (self._access_token, self._refresh_token, self._expires_at, self._user_id)
+            self._access_token = new_access
+            self._refresh_token = parsed.get("refresh_token", "")
+            self._expires_at = float(parsed.get("expires_at", 0))
+            self._user_id = parsed.get("user", {}).get("id", self._user_id)
+
+        try:
+            await self.get_credits()
+        except Exception as exc:
+            async with self._auth_lock:
+                self._access_token, self._refresh_token, self._expires_at, self._user_id = old
+            raise YesAndError(401, f"Токен не прошёл проверку: {exc}") from exc
+
+        self._resolved_project_id = None
+        self._save_session_cache()
+        return str(parsed.get("user", {}).get("email", "?"))
+
     async def _request(
         self,
         base: str,
